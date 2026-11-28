@@ -1,0 +1,58 @@
+[
+  {
+    "path": "AUDIT_REPORT.md",
+    "change": "added"
+  },
+  {
+    "path": "README_AUDITED.md",
+    "change": "added"
+  },
+  {
+    "path": "agents/dqn.py",
+    "change": "modified"
+  },
+  {
+    "path": "audit/original_results_audit.json",
+    "change": "added"
+  },
+  {
+    "path": "audit_existing_results.py",
+    "change": "added"
+  },
+  {
+    "path": "benchmark/costs.py",
+    "change": "added"
+  },
+  {
+    "path": "config.py",
+    "change": "modified"
+  },
+  {
+    "path": "evaluation.py",
+    "change": "modified"
+  },
+  {
+    "path": "heuristics/llhs.py",
+    "change": "modified"
+  },
+  {
+    "path": "run_controlled_ablation.py",
+    "change": "added"
+  },
+  {
+    "path": "run_rq2_rq3.py",
+    "change": "modified"
+  },
+  {
+    "path": "search/core.py",
+    "change": "modified"
+  },
+  {
+    "path": "search/sarl.py",
+    "change": "modified"
+  },
+  {
+    "path": "tests/test_audit_regressions.py",
+    "change": "added"
+  }
+]
