@@ -23,6 +23,17 @@ def search_metrics(result, optimum_val=None, target_val=None):
         "flops": float(result["flops"]),
     }
 
+    # Preserve legacy Search AUC for comparison with archived tables. For
+    # beta>0 it is the objective-incumbent accuracy trajectory, not a raw
+    # best-accuracy trajectory. The latter requires candidate measurements.
+    out['objective_incumbent_accuracy_auc'] = float(best_curve.mean())
+    if rows and all('best_seen_val' in row for row in rows):
+        out['best_accuracy_auc'] = float(np.mean([
+            float(row['best_seen_val']) for row in rows
+        ]))
+    else:
+        out['best_accuracy_auc'] = None
+
     if optimum_val is None:
         out["final_regret"] = None
     else:

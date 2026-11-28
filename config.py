@@ -27,3 +27,6 @@ class Config:
     flops_scale: float = 1.0
     state_mask: tuple = ()
     shuffle_state: bool = False
+    # 'updates' reproduces the original schedule. Use 'decisions' only
+    # in an explicitly versioned new experiment with a declared decay scale.
+    epsilon_clock: str = 'updates'
