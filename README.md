@@ -1,6 +1,6 @@
 # SARL-HHNAS
 
-## SARL-HHNAS: A State-Aware Reinforcement Learning Hyper-Heuristic for Cost-Efficient Neural Architecture Search
+## SARL-HHNAS: A State-Aware Reinforcement Learning Hyper-Heuristic for Cost-Efficient Neural Architecture Search in Deep Classification
 
 **Authors:** ALAA KHUDHAIR ABBAS, SABA ALAA ABDULWAHHAB, ESAM TAHA YASSEN, AND BELAL AL-KHATEEB
 
@@ -971,7 +971,7 @@ If you use this repository in academic work, please cite the associated paper af
   author  = {Abbas, Alaa Khudhair and Abdulwahhab, Saba Alaa and
              Yassen, Esam Taha and Al-Khateeb, Belal},
   title   = {SARL-HHNAS: A State-Aware Reinforcement Learning Hyper-Heuristic for
-             Cost-Efficient Neural Architecture Search},
+             Cost-Efficient Neural Architecture Search in Deep Classification},
   journal = {Under Review},
   year    = {2026}
 }
