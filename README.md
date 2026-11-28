@@ -359,28 +359,25 @@ The complexity term is the equally weighted sum of clipped parameter and FLOPs r
 
 # Reward
 
-After applying a selected heuristic, the reinforcement-learning agent receives a reward based on the change in architecture objective.
+After applying a selected heuristic, the reinforcement-learning agent receives a reward based on the change in the architecture objective.
 
-Conceptually:
+The reward is defined as:
 
 $$
-R_t =
-\operatorname{clip}
-\left(
-\kappa
-[J(A_{\mathrm{cand}})-J(A_t)]
-+
-R_{\mathrm{best}},
--1,
-1
+R_t = \mathrm{clip}\left(
+\kappa [J(A_{\mathrm{cand}})-J(A_t)]
++ R_{\mathrm{best}}, -1, 1
 \right)
 $$
 
-where the objective difference is computed before acceptance, $\kappa=100$, and $R_{\mathrm{best}}=0.05$ for a strict improvement over the incumbent objective (zero otherwise). The reward is credited to the selected action, even if candidate generation uses fallback.
+where:
 
-Reward clipping limits large updates and stabilizes DDQN learning.
+- $J(A_{\mathrm{cand}})$ is the objective value of the candidate architecture.
+- $J(A_t)$ is the objective value of the current architecture.
+- $\kappa$ is the reward scaling factor.
+- $R_{\mathrm{best}}$ is the additional reward for discovering a new best architecture.
 
----
+Reward clipping restricts the reward to the interval $[-1,1]$ to stabilize DDQN learning.
 
 # Move Acceptance
 
