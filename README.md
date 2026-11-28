@@ -1,18 +1,18 @@
 # SARL-HHNAS
 
-## SARL-HHNAS: State-Aware Reinforcement Learning Hyper-Heuristic for Cost-Efficient Neural Architecture Search in Deep Classification
+## SARL-HHNAS: A State-Aware Reinforcement Learning Hyper-Heuristic for Cost-Efficient Neural Architecture Search
 
 **Authors:** ALAA KHUDHAIR ABBAS, SABA ALAA ABDULWAHHAB, ESAM TAHA YASSEN, AND BELAL AL-KHATEEB
 
 **SARL-HHNAS** is a research framework for Neural Architecture Search (NAS) that combines **reinforcement learning** with **hyper-heuristic search**.
 
-Instead of directly using reinforcement learning to construct a neural architecture, SARL-HHNAS learns **which low-level search heuristic should be applied according to the current state of the architecture search process**.
+Rather than directly constructing an architecture with reinforcement learning, SARL-HHNAS uses a controller designed to select low-level search heuristics according to the search state.
 
 The main idea is:
 
 > **Learn search knowledge, not only an architecture.**
 
-The framework uses a **Double Deep Q-Network (DDQN)** as a high-level heuristic selector. At every search step, the DDQN observes the current search state and selects one of six low-level architecture search heuristics. The selected heuristic modifies the current neural architecture, and the resulting architecture is evaluated using **NATS-Bench**.
+The framework uses a **Double Deep Q-Network (DDQN)** as a high-level heuristic selector. At each decision, the epsilon-greedy selector chooses one of six low-level architecture search heuristics, either randomly or through the DDQN. The selected heuristic modifies the current neural architecture, and the resulting architecture is evaluated using **NATS-Bench**.
 
 The implementation supports accuracy-oriented search, cost-aware search, state-ablation experiments, multiple search baselines, and transfer of learned heuristic-selection policies between classification tasks.
 
@@ -60,7 +60,7 @@ Search State
             └──────────► Search State
 ```
 
-The high-level reinforcement-learning agent therefore learns a **heuristic-selection policy** rather than directly predicting an architecture.
+The high-level agent is designed to learn a heuristic-selection policy rather than directly predict an architecture. In the tested short online searches, random exploration remains dominant.
 
 ---
 
@@ -90,7 +90,10 @@ The framework currently provides:
 - Query-budget-controlled experiments
 - Search trajectory logging
 - Reproducible random seeds
-- Experiment checkpointing and resumption
+- Per-run checkpointing and resumption for supported runners
+- Independent shuffled-state control
+- Direct logging of random and network-based decisions
+- Selected/executed operator and fallback diagnostics
 
 ---
 
@@ -236,7 +239,7 @@ The state describes several aspects of the current search process, including:
 - architecture complexity;
 - historical utility of each low-level heuristic.
 
-This allows the agent to select heuristics according to the current search condition instead of using a fixed heuristic-selection strategy.
+The minimal-state variant retains the first three performance inputs and masks the remaining ten inputs; the network input width remains 13. The independent shuffled-state control permutes inputs with a separate seeded generator. Diversity is the mean normalized Hamming distance from the current architecture to entries in the history window (including repeated entries after rejection); an empty window returns 1. These inputs allow state-dependent selection during network-based decisions, but the online ablation does not establish a benefit from additional features.
 
 ---
 
@@ -316,7 +319,7 @@ followed by up to:
 
 if necessary.
 
-Duplicate generation itself does not consume the architecture evaluation budget.
+If all 200 random attempts fail, the implementation samples from the remaining unseen search space. H3 and H4 may internally substitute H1; H6 may substitute a three-edge mutation of the incumbent after 100 unsuccessful restart attempts. Duplicate generation itself does not consume the architecture evaluation budget. Selected actions and executed modifications are recorded separately; internal substitutions count attempts, whereas random fallback counts decisions.
 
 ---
 
@@ -324,33 +327,33 @@ Duplicate generation itself does not consume the architecture evaluation budget.
 
 The general architecture objective is:
 
-\[
-J(A)=P_{\mathrm{val}}(A)-\beta C(A)
-\]
+$$
+J(A)=p_{\mathrm{val}}(A)-\beta C(A)
+$$
 
 where:
 
-- \(P_{\mathrm{val}}(A)\) is validation performance;
-- \(C(A)\) is normalized architecture complexity;
-- \(\beta\) controls the trade-off between predictive performance and computational cost.
+- $p_{\mathrm{val}}(A)=P_{\mathrm{val}}(A)/100$ is normalized validation accuracy (when the benchmark reports percentages);
+- $C(A)$ is normalized architecture complexity;
+- $\beta$ controls the trade-off between predictive performance and computational cost.
 
 When:
 
-\[
+$$
 \beta=0,
-\]
+$$
 
 the search focuses on validation performance.
 
 When:
 
-\[
+$$
 \beta>0,
-\]
+$$
 
 architecture complexity is incorporated into the search objective.
 
-The complexity term can incorporate architecture parameters and FLOPs.
+The complexity term is the equally weighted sum of clipped parameter and FLOPs ratios to fixed reference scales. The RQ3 reference scales are 1.537396 M parameters and 220.12554 M FLOPs, obtained from cost metadata without accuracy queries.
 
 ---
 
@@ -360,20 +363,20 @@ After applying a selected heuristic, the reinforcement-learning agent receives a
 
 Conceptually:
 
-\[
+$$
 R_t =
 \operatorname{clip}
 \left(
 \kappa
-[J(A_{t+1})-J(A_t)]
+[J(A_{\mathrm{cand}})-J(A_t)]
 +
 R_{\mathrm{best}},
 -1,
 1
 \right)
-\]
+$$
 
-where \(R_{\mathrm{best}}\) provides an additional signal when a new best architecture is discovered.
+where the objective difference is computed before acceptance, $\kappa=100$, and $R_{\mathrm{best}}=0.05$ for a strict improvement over the incumbent objective (zero otherwise). The reward is credited to the selected action, even if candidate generation uses fallback.
 
 Reward clipping limits large updates and stabilizes DDQN learning.
 
@@ -387,9 +390,9 @@ The reinforcement-learning agent selects the low-level heuristic.
 
 The acceptance mechanism then determines whether the generated architecture becomes the current architecture.
 
-An improving architecture is accepted directly.
+A candidate with a non-decreasing objective is accepted directly.
 
-A non-improving architecture may still be accepted probabilistically according to a temperature-dependent rule.
+A deteriorating candidate may still be accepted probabilistically according to a temperature-dependent rule. The incumbent is maintained separately.
 
 This mechanism allows the search to escape local search regions while preserving exploitation of promising architectures.
 
@@ -405,18 +408,19 @@ The current DDQN configuration includes:
 | Number of actions | 6 |
 | Hidden units | 128 |
 | Hidden layers | 2 |
-| Discount factor \(\gamma\) | 0.95 |
-| Learning rate | \(10^{-3}\) |
+| Discount factor $\gamma$ | 0.95 |
+| Learning rate | $10^{-3}$ |
 | Replay-buffer size | 10,000 |
 | Batch size | 64 |
 | Initial epsilon | 1.00 |
-| Final epsilon | 0.05 |
+| Epsilon lower limit | 0.05 |
 | Epsilon decay steps | 5,000 |
 | Target-network update | 100 |
 | Gradient clipping | 1.0 |
 | Warm-up size | 64 |
+| Training loss | Smooth L1 (transition threshold 1) |
 
-DDQN uses the online network for action selection and the target network for target-value estimation.
+DDQN uses the online network for action selection and the target network for target-value estimation. The original online protocol uses $\epsilon(n_u)=0.05+0.95\exp(-n_u/5000)$, where $n_u$ counts completed gradient updates. Frozen evaluation uses no exploration or parameter updates. The additional trained-state experiment uses a distinct decision-based decay schedule with constant 1000.
 
 ---
 
@@ -486,31 +490,31 @@ The framework distinguishes the cost of target architecture search from the cost
 
 Online search cost is defined as:
 
-\[
+$$
 C_{\mathrm{online}}=C_{\mathrm{search}}.
-\]
+$$
 
 The total cost including meta-training is:
 
-\[
+$$
 C_{\mathrm{total}}
 =
 C_{\mathrm{meta}}
 +
 C_{\mathrm{search}}.
-\]
+$$
 
-When a learned policy is reused across \(n\) target searches, its amortized cost can be expressed as:
+When one learned policy is reused across $n$ target searches with equal query budgets, its amortized cost per search can be expressed as:
 
-\[
+$$
 C_{\mathrm{amortized}}(n)
 =
 \frac{C_{\mathrm{meta}}}{n}
 +
 C_{\mathrm{search}}.
-\]
+$$
 
-This distinction prevents offline policy-learning cost from being hidden when comparing search methods.
+These costs count benchmark queries, not elapsed time or independent network training. Benchmark preparation and cost-metadata scanning are separate costs.
 
 ---
 
@@ -597,7 +601,7 @@ The experimental framework supports metrics including:
 
 ### Search AUC
 
-Search AUC summarizes the quality of the incumbent architecture throughout the search budget rather than considering only the final architecture.
+At beta = 0, Search AUC is the arithmetic mean of the running best validation accuracy over all budgeted evaluations, including initialization. For positive beta, the implementation distinguishes objective-incumbent accuracy AUC from best-observed accuracy AUC.
 
 This is useful for evaluating how quickly a method discovers strong architectures.
 
@@ -626,7 +630,7 @@ The DDQN implementation also uses seeded random-number generation for:
 - NumPy operations;
 - PyTorch initialization and learning.
 
-Experiment results are saved incrementally so interrupted experiments can be resumed without rerunning completed configurations.
+Supported online runners save results incrementally and resume completed individual runs. The separately trained-state runner requires a fresh output directory; full training checkpoint resumption is not supported.
 
 ---
 
@@ -658,8 +662,24 @@ SARL_HHNAS/
 ├── research_suite.py
 ├── run_research.py
 ├── run_final_experiments.py
+├── run_reviewer_diagnostics.py
+├── summarize_reviewer.py
+├── run_controlled_ablation.py
+├── summarize_trained_reviewer.py
+├── run_convergence.py
+├── run_llh_behavior.py
+├── run_rq3_cost_aware_v2.py
+├── plot_results.py
+├── Reviewer_Final.ipynb
+├── README_REVIEWER_FINAL.md
+├── requirements.txt
+├── tests/
 │
 └── results/
+    ├── reviewer_final/
+    │   ├── online_state/
+    │   ├── controller/
+    │   └── trained_state/
     └── final/
         ├── checkpoints/
         ├── logs/
@@ -678,13 +698,14 @@ The implementation is written in Python and uses PyTorch and the NATS-Bench API.
 A typical environment requires:
 
 ```bash
-pip install nats-bench torch numpy pandas matplotlib scipy
+pip install -r requirements.txt
+pip install nats-bench==1.8
 ```
 
 Clone the repository:
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/AlaaPhd/SARL_HHNAS.git
 cd SARL_HHNAS
 ```
 
@@ -719,7 +740,7 @@ Using the simple archive with `fast_mode=True` avoids loading the complete bench
 
 # Running the Experiments
 
-After configuring the benchmark path, the main experiment runner can be executed with:
+For the original protocol, inspect the hard-coded PROJECT and NATS_DIR paths in `run_final_experiments.py` and set them to your local directories before running. Preserve archived results. The main runner can then be executed with:
 
 ```bash
 python run_final_experiments.py
@@ -753,6 +774,135 @@ Methods:
 ```
 
 Experimental settings used for a particular publication should be taken from the corresponding experiment configuration and released result files rather than assumed from this README.
+
+---
+
+# Reviewer Revision Experiments
+
+The primary comparison consists of 630 runs (seven methods, three datasets, three budgets and ten search seeds). The revision adds separate diagnostic experiments; these do not replace the original results.
+
+## Google Colab setup (already extracted folder)
+
+```python
+from google.colab import drive
+drive.mount("/content/drive")
+from pathlib import Path
+import os, subprocess, sys
+PROJECT = Path("/content/drive/MyDrive/SARL_HHNAS_Final")
+NATS = Path("/content/drive/MyDrive/NATS_Bench/TSS_FAST/NATS-tss-v1_0-3ffb9-simple")
+assert PROJECT.is_dir() and NATS.is_dir()
+os.chdir(PROJECT)
+OUT = PROJECT / "results" / "reviewer_final"
+OUT.mkdir(parents=True, exist_ok=True)
+def run(*args):
+    subprocess.run([sys.executable, "-u", *map(str, args)], check=True)
+```
+
+Install dependencies and run `python -m pytest -q` before research experiments. The supplied reviewer notebook originally extracts a ZIP; replace its first cell with the folder setup above if the project is already extracted. The bounded benchmark cache targets NATS-Bench 1.8.
+
+## Online state controls (50 runs)
+
+```python
+run("run_reviewer_diagnostics.py", "--stage", "online_state", "--nats-path", NATS, "--output", OUT/"online_state")
+run("summarize_reviewer.py", "--input", OUT/"online_state")
+```
+
+## Controller and fallback diagnostics (90 runs)
+
+```python
+run("run_reviewer_diagnostics.py", "--stage", "controller", "--nats-path", NATS, "--output", OUT/"controller")
+run("summarize_reviewer.py", "--input", OUT/"controller")
+```
+
+These two runners use the original update-based schedule, beta = 0 and matched search seeds 0–9. They support per-run resumption. Do not run concurrent jobs in the same output directory.
+
+## Separately trained state policies
+
+The additional same-task CIFAR-100 protocol trains three variants (full, minimal and independently shuffled state), each with three policy seeds (1000–1002), 100 episodes and 100 queries per episode. Frozen evaluation uses ten search seeds per policy at B = 100. It uses a decision-based training decay constant of 1000 and metadata-based complexity scales; it is distinct from the original online and cross-task transfer protocols.
+
+Only run the following training command if the results are not already available. The runner requires a fresh output directory.
+
+```python
+TRAIN = OUT/"trained_state"
+assert not TRAIN.exists(), "Check existing results before starting training."
+run("run_controlled_ablation.py", "--nats-path", NATS, "--dataset", "cifar100", "--budgets", 100, "--variants", "full", "minimal", "shuffled_state", "--episodes", 100, "--episode-budget", 100, "--policy-seeds", 1000, 1001, 1002, "--max-cached-architectures", 2, "--epsilon-decay-steps", 1000, "--output", TRAIN)
+run("summarize_trained_reviewer.py", "--input", TRAIN)
+```
+
+## Results supplied for the revision
+
+The following values are from the reported experimental summaries, not mock tests. They do not imply that the corresponding CSV files are already uploaded to GitHub.
+
+### Primary comparison
+
+At B = 250, mean test accuracies are 94.37%, 73.51% and 46.80% on CIFAR-10, CIFAR-100 and ImageNet16-120. Eight of 54 paired Search-AUC comparisons are significant after Holm correction within each six-comparison dataset–budget family. Five favor SARL-HHNAS over Random Search and three over REINFORCE-NAS. No significant advantage is established over REA or the alternative HH selectors.
+
+### Online state controls (CIFAR-100, B = 100)
+
+| Configuration | Validation accuracy (%) | Test accuracy (%) | Search AUC |
+|---|---:|---:|---:|
+| Full | 73.1710 ± 0.3927 | 73.1083 ± 0.4992 | 71.5086 ± 0.5769 |
+| Minimal | 73.1710 ± 0.3927 | 73.1083 ± 0.4992 | 71.5086 ± 0.5769 |
+| Independent shuffled | 73.1710 ± 0.3927 | 73.1083 ± 0.4992 | 71.5086 ± 0.5769 |
+| Random-HH | 73.0430 ± 0.3686 | 72.8833 ± 0.5265 | 71.4478 ± 0.5945 |
+| CF-HH | 72.7277 ± 1.1257 | 72.6697 ± 1.0865 | 71.1642 ± 0.9262 |
+
+All four full-state comparisons have Holm-adjusted p = 1.0000 (a separate four-test family). The original shared-stream shuffled control had Search AUC 71.8983; its numerical advantage disappeared with independent shuffling. Each of the three online state variants used the network once in 990 decisions. These results do not establish a benefit from extra state features under predominantly random exploration.
+
+### Direct controller diagnostics (30 runs per budget)
+
+| Budget | Decisions | Network | Random | Network share |
+|---:|---:|---:|---:|---:|
+| 100 | 2,970 | 3 | 2,967 | 0.10% |
+| 250 | 7,470 | 123 | 7,347 | 1.65% |
+| 500 | 14,970 | 543 | 14,427 | 3.63% |
+
+The diagnostic performance summaries match the original reported means and standard deviations at the displayed precision. This does not prove identical seed-level trajectories.
+
+### Random fallback diagnostics (B = 500, pooled across three datasets)
+
+| LLH | Selections | Random fallbacks | Rate |
+|---|---:|---:|---:|
+| H1 | 2,753 | 1,520 | 55.21% |
+| H2 | 2,463 | 0 | 0.00% |
+| H3 | 2,375 | 1,520 | 64.00% |
+| H4 | 2,455 | 1,814 | 73.89% |
+| H5 | 2,533 | 0 | 0.00% |
+| H6 | 2,391 | 0 | 0.00% |
+| Total | 14,970 | 4,854 | 32.42% |
+
+Figures 9 and 10 show selected actions, not necessarily executed modifications. Random exploration and candidate fallback are different events. Internal substitutions count attempts and must not be treated as decision-level counts.
+
+### Trained-state costs
+
+Nine training jobs recorded 90,000 queries, with 30,000 per variant. Mean recorded training times were 465.20 s (full), 470.16 s (minimal) and 474.89 s (shuffled). Frozen evaluation performance has not been verified in the supplied summaries; no claim about its benefit is made here. The planned frozen evaluation comprises 9,000 further queries.
+
+### Cost and transfer findings
+
+At B = 100 on CIFAR-100, increasing beta from 0 to 0.10 reduces mean parameters by 61.6% and FLOPs by 63.3%, with a validation-accuracy loss of 2.3 percentage points. This supports the cost-aware objective under predominantly random selection. Larger budgets improve final performance but do not establish general superiority. Cross-task policy transfer shows no consistent advantage.
+
+## Output files and provenance
+
+| File | Purpose |
+|---|---|
+| `online_state/runs.csv` | Individual matched online runs |
+| `online_state/summary.csv` | Count, mean and sample SD |
+| `online_state/paired_tests.csv` | Paired Wilcoxon tests and four-test Holm correction |
+| `controller/controller_per_run.csv` | Seed-level decision counts |
+| `controller/controller_summary.csv` | Direct network/random selection counts |
+| `controller/fallback_summary.csv` | Operator-specific fallback counts and rates |
+| `controller/selected_executed.csv` | Selected-to-executed operator counts |
+| `trained_state/evaluation_runs.csv` | Frozen search results, when available |
+| `trained_state/training_costs.csv` | Policy training queries and time |
+| `trained_state/policy_summary.csv` | Statistics across policy-level means |
+| `trained_state/descriptive_search_summary.csv` | Descriptive search-level statistics |
+| `trained_state/training_summary.csv` | Training cost summary |
+
+Paths are relative to `results/reviewer_final/`. The summary CSVs with multiple header rows can be read using `pd.read_csv(path, header=[0,1], index_col=[0,1,2])` for the online/controller performance summary. Other summaries have different index widths. Use the original result files rather than rounded manuscript values for statistical analysis.
+
+## Figure and table reproducibility
+
+`evaluation.py` defines search metrics; `run_convergence.py`, `run_llh_behavior.py`, `plot_results.py` and the original experiment notebook provide experiment and plotting procedures. The original convergence plots show mean running-best validation accuracy and ±1 standard deviation across ten runs. The heuristic plots use selected-action records from `sarl_llh_behavior.csv`; Figure 9 groups evaluations into early (2–166), middle (167–333) and late (334–500) stages, and Figure 10 uses ten 50-evaluation intervals. Frequencies use total selections in each run and group as the denominator; initialization is excluded. The archived dataset-specific plotting cells should be used to verify exact grouping, zero-frequency handling and uncertainty calculations before release. Record the actual software versions, input files and figure-generation scripts with the released results; the archived heuristic plots identify Matplotlib 3.10.0. These diagnostics have separate provenance from the original figures.
 
 ---
 
@@ -828,7 +978,7 @@ To support fair comparison:
 
 This repository contains the research implementation of SARL-HHNAS.
 
-The framework is under active experimental development. Therefore, numerical results in temporary notebooks, smoke tests, or pilot runs should not be interpreted as final reported results.
+The reviewer revision includes completed online controls and controller/fallback diagnostics as reported in the supplied summaries. Frozen-policy performance remains unverified here. Numerical results from mock tests or pilot runs must not be treated as research measurements. The final manuscript and released files should be checked for consistency before publication.
 
 Final experimental results should be taken from the released final result files and the associated research paper.
 
@@ -840,10 +990,10 @@ If you use this repository in academic work, please cite the associated paper af
 
 ```bibtex
 @article{Abbas2026SARLHHNAS,
-  author  = {ALAA KHUDHAIR ABBAS, SABA ALAA ABDULWAHHAB, ESAM TAHA YASSEN, AND BELAL
-AL-KHATEEB},
-  title   = {SARL-HHNAS: State-Aware Reinforcement Learning Hyper-Heuristic for
-             Cost-Efficient Neural Architecture Search in Deep Classification},
+  author  = {Abbas, Alaa Khudhair and Abdulwahhab, Saba Alaa and
+             Yassen, Esam Taha and Al-Khateeb, Belal},
+  title   = {SARL-HHNAS: A State-Aware Reinforcement Learning Hyper-Heuristic for
+             Cost-Efficient Neural Architecture Search},
   journal = {Under Review},
   year    = {2026}
 }
