@@ -90,6 +90,10 @@ class DDQNAgent:
         )
 
         self.steps = 0
+        self.decisions = 0
+        self.last_exploratory = False
+        if cfg.epsilon_clock not in ("updates", "decisions"):
+            raise ValueError("Unknown epsilon clock")
 
     def epsilon(self):
 
@@ -103,7 +107,7 @@ class DDQNAgent:
             )
             *
             math.exp(
-                -self.steps /
+                -(self.steps if self.cfg.epsilon_clock == "updates" else self.decisions) /
                 max(
                     1,
                     self.cfg.epsilon_decay_steps
@@ -119,10 +123,10 @@ class DDQNAgent:
             else 0.0
         )
 
-        if (
-            training
-            and self.rng.random() < eps
-        ):
+        if training:
+            self.decisions += 1
+        self.last_exploratory = training and self.rng.random() < eps
+        if self.last_exploratory:
             return self.rng.randrange(6), eps
 
         with torch.no_grad():
