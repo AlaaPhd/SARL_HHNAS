@@ -1,4 +1,4 @@
-import math, random
+import math, random, itertools
 import numpy as np
 from collections import deque
 from benchmark.architecture import Architecture
@@ -6,7 +6,11 @@ from heuristics.llhs import LLHS,LLH_NAMES
 
 class SearchCore:
     def __init__(self,benchmark,cfg):
+        if not 1 <= int(cfg.budget) <= 5**6:
+            raise ValueError('TSS budget must be between 1 and 15625')
         self.b=benchmark; self.c=cfg; self.rng=random.Random(cfg.seed)
+        # State controls must not consume the architecture/acceptance RNG.
+        self.state_rng=random.Random(int(cfg.seed) ^ 0x5A17)
         self.utilities=np.zeros(6,dtype=np.float32); self.history=deque(maxlen=cfg.history_window)
         self.cache={}; self.params_min=self.params_max=None; self.flops_min=self.flops_max=None
     def eval(self,a):
@@ -16,15 +20,37 @@ class SearchCore:
     def unique_candidate(self, action, current, best, max_attempts=20):
         # Duplicate generation is free; only a genuinely queried architecture consumes budget.
         # If an LLH repeatedly generates visited candidates, fall back to an unvisited random TSS point.
+        trace = dict(executed_llh=LLH_NAMES[action], llh_attempts=0,
+                     duplicate_attempts=0, internal_substitutions=0,
+                     random_fallback=0, exact_unseen_fallback=0,
+                     random_attempts=0)
+        self.last_candidate_trace = trace
         for _ in range(max_attempts):
-            cand=LLHS[action](current,best,self.rng)
+            trace['llh_attempts'] += 1
+            trace['executed_llh'] = LLH_NAMES[action]
+            cand = (LLHS[action](current,best,self.rng,trace)
+                    if action in (2,3,5) else LLHS[action](current,best,self.rng))
+            trace['internal_substitutions'] += int(trace['executed_llh'] != LLH_NAMES[action])
             if (cand.ops,self.c.dataset) not in self.cache:
                 return cand
+            trace['duplicate_attempts'] += 1
+        trace['random_fallback'] = 1
+        trace['executed_llh'] = 'random_unseen'
         for _ in range(200):
+            trace['random_attempts'] += 1
             cand=Architecture.random(self.rng)
             if (cand.ops,self.c.dataset) not in self.cache:
                 return cand
-        return LLHS[action](current,best,self.rng)
+            trace['duplicate_attempts'] += 1
+        trace['exact_unseen_fallback'] = 1
+        trace['executed_llh'] = 'exact_unseen'
+        # Exact rare fallback: never charge a cached architecture as a new query.
+        from benchmark.architecture import OPS
+        remaining = [ops for ops in itertools.product(OPS, repeat=6)
+                     if (ops, self.c.dataset) not in self.cache]
+        if not remaining:
+            raise RuntimeError('No unvisited TSS architecture remains')
+        return Architecture(self.rng.choice(remaining))
 
     def complexity(self,m):
         # Reference-scale normalization. Set scales from benchmark metadata/pilot data
@@ -48,7 +74,7 @@ class SearchCore:
         # State-shuffle control: deterministic permutation per search object.
         if getattr(self.c,'shuffle_state',False):
             # Negative control: destroy stable feature semantics across observations.
-            perm=list(range(len(s))); self.rng.shuffle(perm)
+            perm=list(range(len(s))); self.state_rng.shuffle(perm)
             s=s[np.asarray(perm,dtype=int)]
         return s
     def temperature(self,evals):

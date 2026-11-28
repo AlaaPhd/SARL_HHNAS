@@ -18,7 +18,9 @@ class HHBaseline(SearchCore):
         score=means+0.5*pair+0.5*recency
         return int(np.argmax(score))
     def run(self):
-        cur=Architecture.random(self.rng); cm=self.eval(cur); best=cur; bm=cm; self.history.append(cur); evals=1; stagn=0; rows=[{'evaluation':1,'best_val':bm['val_acc'],'current_val':cm['val_acc'],'llh':'INIT'}]
+        cur=Architecture.random(self.rng); cm=self.eval(cur); best=cur; bm=cm; self.history.append(cur); evals=1; stagn=0
+        best_seen=cm['val_acc']
+        rows=[{'evaluation':1,'arch':cur.to_nats_string(),'candidate_val':cm['val_acc'],'best_val':bm['val_acc'],'best_seen_val':best_seen,'best_objective':self.objective(bm),'current_val':cm['val_acc'],'llh':'INIT'}]
         while evals<self.c.budget:
             a=self.choose(evals); cand=self.unique_candidate(a,cur,best); nm=self.eval(cand); evals+=1
             oj,nj,bj=self.objective(cm),self.objective(nm),self.objective(bm); r=float(np.clip((nj-oj)*100,-1,1)); accepted=self.accept(oj,nj,evals)
@@ -28,5 +30,6 @@ class HHBaseline(SearchCore):
             self.count[a]+=1; self.sum_reward[a]+=r
             if self.prev_action is not None: self.pair[self.prev_action,a]=0.7*self.pair[self.prev_action,a]+0.3*r
             self.last[a]=evals; self.prev_action=a; self.history.append(cur)
-            rows.append({'evaluation':evals,'best_val':bm['val_acc'],'current_val':cm['val_acc'],'llh':LLH_NAMES[a]})
+            best_seen=max(best_seen,nm['val_acc'])
+            rows.append({'evaluation':evals,'arch':cand.to_nats_string(),'candidate_val':nm['val_acc'],'best_val':bm['val_acc'],'best_seen_val':best_seen,'best_objective':self.objective(bm),'current_val':cm['val_acc'],'llh':LLH_NAMES[a]})
         return self.finalize(best,bm,rows)
