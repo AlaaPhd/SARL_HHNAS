@@ -1,0 +1,8 @@
+variant,best_val_acc_matches_full,best_val_acc_max_abs_difference,test_acc_matches_full,test_acc_max_abs_difference,search_auc_matches_full,search_auc_max_abs_difference
+minimal,True,0.0,True,0.0,True,0.0
+no-budget,True,0.0,True,0.0,True,0.0
+no-complexity,True,0.0,True,0.0,True,0.0
+no-diversity,True,0.0,True,0.0,True,0.0
+no-llh-utilities,True,0.0,True,0.0,True,0.0
+no-stagnation,True,0.0,True,0.0,True,0.0
+state-negative-control,False,0.9633333496093712,False,1.1633333577474048,False,1.2197666967366416
