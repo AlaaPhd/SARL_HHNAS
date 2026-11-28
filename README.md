@@ -363,12 +363,7 @@ After applying a selected heuristic, the reinforcement-learning agent receives a
 
 The reward is defined as:
 
-$$
-R_t = \mathrm{clip}\left(
-\kappa [J(A_{\mathrm{cand}})-J(A_t)]
-+ R_{\mathrm{best}}, -1, 1
-\right)
-$$
+$$R_t = \mathrm{clip}\left(\kappa[J(A_{\mathrm{cand}})-J(A_t)]+R_{\mathrm{best}},-1,1\right)$$
 
 where:
 
@@ -487,29 +482,15 @@ The framework distinguishes the cost of target architecture search from the cost
 
 Online search cost is defined as:
 
-$$
-C_{\mathrm{online}}=C_{\mathrm{search}}.
-$$
+$$C_{\mathrm{online}}=C_{\mathrm{search}}$$
 
-The total cost including meta-training is:
+The total cost including meta-training for one target search is:
 
-$$
-C_{\mathrm{total}}
-=
-C_{\mathrm{meta}}
-+
-C_{\mathrm{search}}.
-$$
+$$C_{\mathrm{total}}=C_{\mathrm{meta}}+C_{\mathrm{search}}$$
 
 When one learned policy is reused across $n$ target searches with equal query budgets, its amortized cost per search can be expressed as:
 
-$$
-C_{\mathrm{amortized}}(n)
-=
-\frac{C_{\mathrm{meta}}}{n}
-+
-C_{\mathrm{search}}.
-$$
+$$C_{\mathrm{amortized}}(n)=\frac{C_{\mathrm{meta}}}{n}+C_{\mathrm{search}}$$
 
 These costs count benchmark queries, not elapsed time or independent network training. Benchmark preparation and cost-metadata scanning are separate costs.
 
