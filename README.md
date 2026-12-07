@@ -63,7 +63,50 @@ Search State
 The high-level agent is designed to learn a heuristic-selection policy rather than directly predict an architecture. In the tested short online searches, random exploration remains dominant.
 
 ---
+## Correspondence Between Figure 1 and Implementation
 
+The following figure illustrates the SARL-HHNAS framework
+presented in the associated manuscript.
+
+![SARL-HHNAS Framework](figures/framework.png)
+
+**Figure 1.** Architecture of the proposed SARL-HHNAS framework.
+
+The following table connects the main components of Figure 1
+to their corresponding source files.
+
+| Figure 1 Component | Implementation File | Description |
+|---|---|---|
+| Architecture representation | `benchmark/architecture.py` | Architecture encoding and structural distance |
+| Search state (13 inputs) | `search/core.py`, `search/sarl.py` | Construction of search features and heuristic utility scores |
+| Double DQN controller | `agents/dqn.py` | Online and target networks, experience replay, and policy learning |
+| High-level heuristic selection | `search/sarl.py`, `agents/dqn.py` | Epsilon-greedy selection of H1–H6 |
+| Low-level heuristic pool | `heuristics/llhs.py` | Implementation of the six architecture modification operators |
+| Candidate generation | `search/core.py`, `heuristics/llhs.py` | Architecture modification and duplicate handling |
+| Architecture evaluation | `benchmark/nats.py` | NATS-Bench architecture queries |
+| Cost-aware objective | `search/core.py`, `config.py` | Validation accuracy and architecture complexity |
+| Reward calculation | `search/core.py`, `search/sarl.py` | Objective improvement and incumbent improvement reward |
+| Candidate acceptance | `search/core.py` | Acceptance of improving and non-improving candidates |
+| State transition | `search/sarl.py` | Search-state updates and reinforcement-learning transitions |
+| Policy training and transfer | `training.py` | Source-policy training and target-task reuse |
+| Experimental configuration | `config.py` | Search budgets and controller parameters |
+| Performance evaluation | `evaluation.py` | Accuracy, Search AUC, and search performance metrics |
+
+### Search Process
+
+The implementation follows the main stages illustrated in Figure 1:
+
+1. Initialize an architecture and construct the search state.
+2. Select a low-level heuristic through the epsilon-greedy controller.
+3. Generate an unseen candidate architecture.
+4. Evaluate the candidate using NATS-Bench.
+5. Calculate the objective value and reward.
+6. Apply the candidate acceptance mechanism.
+7. Update the search state and controller.
+8. Repeat until the architecture-evaluation budget is exhausted.
+
+The final selected architecture is evaluated on the test set
+after the search terminates.
 # Main Features
 
 The framework currently provides:
