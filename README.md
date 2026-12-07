@@ -68,7 +68,7 @@ The high-level agent is designed to learn a heuristic-selection policy rather th
 The following figure illustrates the SARL-HHNAS framework
 presented in the associated manuscript.
 
-![SARL-HHNAS Framework](figures/framework.png)
+![SARL-HHNAS Framework](SARL_HHNAS_Framework.png)
 
 **Figure 1.** Architecture of the proposed SARL-HHNAS framework.
 
