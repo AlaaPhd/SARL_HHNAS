@@ -1,6 +1,6 @@
 # SARL-HHNAS
 
-## SARL-HHNAS: A State-Aware Reinforcement Learning Hyper-Heuristic for Cost-Efficient Neural Architecture Search in Deep Classification
+## SARL-HHNAS: A State-Aware Reinforcement Learning Hyper-Heuristic for Cost-Efficient Neural Architecture Search
 
 **Authors:** ALAA KHUDHAIR ABBAS, SABA ALAA ABDULWAHHAB, ESAM TAHA YASSEN, AND BELAL AL-KHATEEB
 
@@ -1007,23 +1007,30 @@ Final experimental results should be taken from the released final result files 
 
 # Citation
 
-If you use this repository in academic work, please cite the associated paper after its bibliographic information becomes available.
+## Citation
+
+If you use this repository in your academic work, please cite the following paper:
 
 ```bibtex
 @article{Abbas2026SARLHHNAS,
-  author  = {Abbas, Alaa Khudhair and Abdulwahhab, Saba Alaa and
-             Yassen, Esam Taha and Al-Khateeb, Belal},
-  title   = {SARL-HHNAS: A State-Aware Reinforcement Learning Hyper-Heuristic for
-             Cost-Efficient Neural Architecture Search in Deep Classification},
-  journal = {Under Review},
-  year    = {2026}
+  author    = {Abbas, Alaa Khudhair and Abdulwahhab, Saba Alaa and
+               Yassen, Esam Taha and Al-Khateeb, Belal},
+  title     = {{SARL-HHNAS}: A State-Aware Reinforcement Learning
+               Hyper-Heuristic for Cost-Efficient Neural Architecture Search},
+  journal   = {Machine Learning and Knowledge Extraction},
+  year      = {2026},
+  volume    = {8},
+  number    = {12},
+  pages     = {453},
+  publisher = {MDPI},
+  doi       = {10.3390/make8120453},
+  url       = {https://doi.org/10.3390/make8120453}
 }
 ```
 
-The citation entry should be updated after publication with the final journal, volume, pages/article number, and DOI.
+**Published paper:** [https://doi.org/10.3390/make8120453](https://doi.org/10.3390/make8120453)
 
 ---
-
 # Research Scope
 
 SARL-HHNAS is intended for research on:
